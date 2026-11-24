@@ -49,7 +49,7 @@ hazards are in `.claude/rules/alien-libgit2-rules.md`.
 | alienfile, `share/` tarball, CI workflows, `t/`, `lib/Alien/`, POD | `alien-libgit2-worker` (default) |
 | Commits, `Changes`, card → done, pre-release audit | `alien-libgit2-release-manager` |
 
-The agents carry their skills via `briefing.skills` (see `.claude/agents/`); the main
+The agents carry their skills via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. Tickets live on the repo's `karr` board.
 
 ## Skills
