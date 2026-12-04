@@ -1,0 +1,27 @@
+---
+class: standard
+completed: 2026-12-04T23:06:14Z
+created: 2026-12-04T22:14:36Z
+id: 9
+priority: high
+started: 2026-12-04T23:06:14Z
+status: done
+tags:
+- bug
+title: cflags and libs stay empty when the share build uses the bundled libssh2
+updated: 2026-12-04T23:06:14Z
+---
+
+In the 32-bit pre-release smoke (bin/smoke --perl 32int: a Debian i386 image with OpenSSL headers, no libssh2 and no libgit2), Alien::Libgit2 from main installs the share build, and Git::Libgit2/Git::Native load and pass. But `Alien::Libgit2->cflags` comes back undefined. Git::Native's offsetof probes (t/75, t/80, t/89) then warn "Use of uninitialized value in split" and skip with "git2.h is not reachable from Alien::Libgit2->cflags ("")". A consumer that compiles against git2.h (XS, Test::Alien's xs_ok, a probe) gets no include path.
+
+On reuben, Alien::Libgit2 0.003 (share) reports `-I.../auto/share/dist/Alien-Libgit2/include`. The difference since 0.003 is the bundled libssh2. When the host has no libssh2, it is built into a private prefix and passed to libgit2's cmake via CMAKE_PREFIX_PATH. Hypothesis to check, not verified: libgit2 then lists libssh2 in its installed libgit2.pc (Requires.private). At gather time pkg-config cannot resolve libssh2.pc, which is not installed, so the share gather sets no cflags or libs. Find the real cause before fixing.
+
+Done when:
+- After a share build that used the bundled libssh2, `cflags` names the installed include directory (git2.h is there) and `libs` links libgit2. The same holds with a host libssh2.
+- A test in t/ fails when cflags does not reach git2.h: compile a tiny program that includes git2.h with the Alien's cflags (Test::Alien `xs_ok`, or ExtUtils::CBuilder like Git::Native's probes). It runs on every install where a compiler exists. Without a compiler it skips with the reason.
+- Show the red half: run the share build with the bundled libssh2 path forced, the way the alienfile takes it when cmake finds no libssh2. You can force it by hiding the host libssh2 from cmake and pkg-config for the build. Show that the new test fails against the current alienfile and passes after the fix. Say on the card how you forced it. The hub reruns `bin/smoke --perl 32int p5-git-native` and a perl:5.40 smoke (no libssh2-dev there either).
+- Changes: one line under {{$NEXT}} for users (cflags/libs are set when the bundled libssh2 is used), with no card number.
+
+Commit 34d8b27 (branch ct-1204r). Cause confirmed: libgit2.pc has 'Requires.private: openssl libssh2 zlib'; the bundled libssh2 installs no libssh2.pc, so pkg-config --cflags libgit2 fails (Package libssh2 not found) and the gather sets nothing. Fix: build step after make install strips libssh2 from Requires.private when the bundled one was used. Forced the bundled path by hiding host libssh2 (headers, libs, libssh2.pc) via unshare -rm + overlayfs whiteouts over /usr/include, /usr/lib/x86_64-linux-gnu and the pkgconfig dirs, then ALIEN_INSTALL_TYPE=share dzil test. Red (old alienfile + new t/02-compile.t): cflags/libs undef, tests 1,2,4 fail. Green (fix): all t/ pass, cflags -I.../include, libs -L... -lgit2. Share build with host libssh2: PASS. System path not run: host libgit2 is 1.9.0, below the 1.9.3 floor (designed failure). Test::Alien xs_ok links libs_static for share installs (-lzstd unresolvable without libzstd-dev), so the test uses ExtUtils::CBuilder with libs. Also found: libs_static of the share install pulls -lzstd via libcrypto.pc Libs.private; a static consumer needs libzstd-dev on Debian.
+
+Follow-up commit for hub review: perl 5.8 (no //, t/perl58.t lint, red against 34d8b27: alienfile and t/02), MSWin32 PATH in t/02, missing libssh2 in Requires.private is a no-op. Share build with hidden libssh2: all t/ pass.
