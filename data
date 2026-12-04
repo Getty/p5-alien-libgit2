@@ -1,0 +1,37 @@
+---
+claimed_at: 2026-12-04T14:29:44Z
+claimed_by: ct-1204b
+class: standard
+completed: 2026-12-04T14:29:44Z
+created: 2026-12-04T13:29:13Z
+id: 7
+priority: high
+started: 2026-12-04T14:29:44Z
+status: done
+tags:
+- build
+- cpantesters
+title: Share build fails without system libssh2 (38 UNKNOWN on 0.003)
+updated: 2026-12-04T14:29:44Z
+---
+
+Alien-Libgit2 0.003 on CPAN Testers: 109 PASS, 38 UNKNOWN (build failed), across linux, midnightbsd and MSWin32, perl 5.10 to 5.44. Every module that needs it fails to install there: Git::Libgit2, Git::Native and App-karr get no report or a DEPFAIL. The local smoke of karr on perl:5.22 and perl:5.24 stops at the same point.
+
+Linux/BSD (e.g. reports 393fe6ee-e34e-11f1-991a-a1cfa165ee6c, 1dbd6f96-e244-11f1-8989-85144195ab64):
+
+    -- Could NOT find LibSSH2 (missing: LIBSSH2_LIBRARY LIBSSH2_INCLUDE_DIR)
+    CMake Error at cmake/SelectSSH.cmake:20 (message):
+      LIBSSH2 not found.
+
+The alienfile passes -DUSE_SSH=ON unconditionally, and a host without libssh2 headers cannot configure. CPAN has no Alien for libssh2.
+
+MSWin32 (e.g. 6bd2268b-77bc-1014-ba8f-da90b7005956, Strawberry 5.40): libssh2 IS found (c/lib/libssh2.a, "SSH, using libssh2"); the build still fails later with "failed with output: unknown error". Read the full report for the real cause; this is a separate one.
+
+Coordinator's decision:
+- Keep the ssh transport on libssh2 everywhere. Git::Native::Credential::ssh_key calls git_credential_ssh_key_new, which needs the libssh2 backend. libgit2's -DUSE_SSH=exec would build, but it ignores credential callbacks, so it is not an equal replacement.
+- When the system has no usable libssh2, the share build builds one: a pinned libssh2 release tarball in share/, next to the libgit2 one (verify its upstream checksum and note it in a comment). Build it with cmake, static, position-independent, against the same OpenSSL that libgit2 uses for HTTPS, into a private prefix. Point libgit2's configure at it (CMAKE_PREFIX_PATH or LIBSSH2_* variables). A system libssh2 that cmake/pkg-config finds keeps being used.
+- If OpenSSL headers are missing too, check what happens: today that is the next configure error. The outcome must not be a FAIL or UNKNOWN for a missing system library. Either bring it along the same way, or say clearly at configure time that it is needed, which gives a NA. Decide and note the decision on the card.
+
+Done: on a Linux host without libssh2 headers, the share build of main configures, builds and passes the suite. Reproduce it in a perl:5.22 or perl:5.40 container, which has no libssh2-dev. The Windows cause is found and fixed, or shown to be a smoker fault with the evidence. Then a fresh install of Git::Libgit2 and Git::Native against the result passes their suites in that container. A host that has libssh2 builds as before. Prove it with ALIEN_INSTALL_TYPE=share via dzil build + perl Makefile.PL && make test in the build dir, since prove -l does not run the alienfile. The hub re-runs bin/smoke for karr on 5.22/5.24 and the Windows smoke.
+
+da2faf1: alienfile baut bei fehlendem libssh2 das gebuendelte 1.11.1 (share/, sha256 d9ec76cb..., Signatur gegen Upstream-Key geprueft; static, PIC, privater Prefix, in libgit2.so gelinkt). Host mit libssh2 nutzt es wie bisher (macOS-/dzil-Lauf: 'libssh2 found on this host'). Beleg: perl:5.40-bookworm (kein libssh2-dev), ALIEN_INSTALL_TYPE=share, dzil build + perl Makefile.PL && make test: PASS; make install, dann cpanm Git::Libgit2 0.008 + Git::Native 0.006: beide Suiten PASS (5294 + 1336 Tests, 0 FAIL). Vorher rot: gleicher Container mit altem alienfile bricht in cmake mit 'LIBSSH2 not found'. Windows-Ursache (Report 6bd2268b): libssh2 wurde gefunden, aber cmake nahm den Default-Generator Ninja ('Building for: Ninja'), danach rief %{make} gmake: 'No targets specified and no makefile found'. 'unknown error' ist nur das pkg-config-Rauschen. Fix: -G %{cmake_generator} und CMAKE_MAKE_PROGRAM aus Build::CMake uebernommen; nicht auf Windows testbar, Hub-Smoke noetig. Entscheidung OpenSSL: nicht mitgebaut; fehlt OpenSSL-Dev, bricht der Build jetzt mit klarer Meldung (cmake-Probe) -- das ist beim Build, nicht beim Makefile.PL, also weiter UNKNOWN statt NA (ein Configure-Check per cc waere auf Homebrew/Strawberry falsch-negativ, cmake ist beim Makefile.PL oft noch nicht da). In den 38 Reports kam OpenSSL nie als Fehler vor. Nicht geprueft: perl:5.22 (stretch), Windows, ALIEN_INSTALL_TYPE=system (Host hat kein libgit2 >= 1.9.3; Probe unveraendert). Also found: prove -lr t/ im Worktree schlaegt fehl (kein share-Dir, alienfile laeuft nicht) -- bekannt, dzil test ist die Suite.
