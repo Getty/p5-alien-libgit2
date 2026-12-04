@@ -26,7 +26,7 @@ ffi_ok { symbols => [ 'git_libgit2_init', 'git_libgit2_shutdown', 'git_libgit2_v
 
         my ( $maj, $min, $rev );
         git_libgit2_version( \$maj, \$min, \$rev );
-        my $version = join '.', map { $_ // '?' } $maj, $min, $rev;
+        my $version = join '.', map { defined $_ ? $_ : '?' } $maj, $min, $rev;
 
         # 1.9.3 is the floor this distribution exists for: below it libgit2's
         # ssh transport hangs forever on a silent peer (PR #7165). pkg-config
