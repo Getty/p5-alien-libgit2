@@ -156,6 +156,7 @@ CMAKE
         my $prefix = $src->parent->child('libssh2-prefix');
         $build_libssh2->($build, $src->parent->child('libssh2-work'), $prefix);
         push @ssh, "-DCMAKE_PREFIX_PATH=$prefix";
+        $build->install_prop->{bundled_libssh2} = 1;
       }
 
       $run->($build, '%{cmake}', $cmake_args->($build),
@@ -174,5 +175,21 @@ CMAKE
     },
     '%{make}',
     '%{make} install',
+
+    # libgit2 lists libssh2 in the Requires.private of its libgit2.pc. The
+    # bundled one is linked into libgit2's shared library and installs no
+    # libssh2.pc, so pkg-config cannot resolve the entry and the gather step
+    # then reports neither cflags nor libs. Drop the entry: nothing is left
+    # to resolve, and nothing links against libssh2 separately.
+    sub {
+      my ($build) = @_;
+      return unless $build->install_prop->{bundled_libssh2};
+      my $pc = Path::Tiny->new(($ENV{DESTDIR} // '') . $build->install_prop->{prefix})
+        ->child('lib/pkgconfig/libgit2.pc');
+      my $text = $pc->slurp;
+      $text =~ s/^(Requires\.private:.*?)\s+libssh2\b/$1/m
+        or die "libgit2: no libssh2 in Requires.private of $pc";
+      $pc->spew($text);
+    },
   ];
 };

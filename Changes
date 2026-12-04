@@ -10,6 +10,9 @@ Revision history for Alien-Libgit2
     targets specified and no makefile found" after a successful configure.
   - A host without OpenSSL development files now gets a plain message saying
     what is needed instead of a cmake configure error.
+  - cflags and libs are set when the share build used the bundled libssh2;
+    before, both came back empty and nothing could compile against git2.h.
+    t/02-compile.t compiles, links and runs a program against them.
   - t/01-alien.t checks that the libgit2 it loaded has the https and ssh
     transports.
 
