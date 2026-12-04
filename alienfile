@@ -184,12 +184,13 @@ CMAKE
     sub {
       my ($build) = @_;
       return unless $build->install_prop->{bundled_libssh2};
-      my $pc = Path::Tiny->new(($ENV{DESTDIR} // '') . $build->install_prop->{prefix})
+      my $destdir = defined $ENV{DESTDIR} ? $ENV{DESTDIR} : '';
+      my $pc = Path::Tiny->new($destdir . $build->install_prop->{prefix})
         ->child('lib/pkgconfig/libgit2.pc');
       my $text = $pc->slurp;
-      $text =~ s/^(Requires\.private:.*?)\s+libssh2\b/$1/m
-        or die "libgit2: no libssh2 in Requires.private of $pc";
-      $pc->spew($text);
+      # No libssh2 listed (a libgit2 that no longer does): nothing to drop,
+      # pkg-config resolves the file as it is.
+      $pc->spew($text) if $text =~ s/^(Requires\.private:.*?)\s+libssh2\b/$1/m;
     },
   ];
 };

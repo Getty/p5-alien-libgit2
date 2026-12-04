@@ -14,12 +14,14 @@ use File::Temp qw( tempdir );
 
 my $cflags = Alien::Libgit2->cflags;
 my $libs   = Alien::Libgit2->libs;
+$cflags = '' unless defined $cflags;
+$libs   = '' unless defined $libs;
 
-diag 'cflags: ', $cflags // '(undef)';
-diag 'libs:   ', $libs   // '(undef)';
+diag 'cflags: ', $cflags eq '' ? '(empty)' : $cflags;
+diag 'libs:   ', $libs eq '' ? '(empty)' : $libs;
 
-ok( length( $cflags // '' ), 'cflags is set' );
-ok( length( $libs   // '' ), 'libs is set' );
+ok( length($cflags), 'cflags is set' );
+ok( length($libs), 'libs is set' );
 
 SKIP: {
     my $cb = ExtUtils::CBuilder->new( quiet => 1 );
@@ -44,14 +46,14 @@ C
     close $fh;
 
     my $obj = eval {
-        $cb->compile( source => $src, extra_compiler_flags => [ split ' ', $cflags // '' ] );
+        $cb->compile( source => $src, extra_compiler_flags => [ split ' ', $cflags ] );
     };
     ok( $obj, 'a program including git2.h compiles with cflags' )
         or diag $@;
     skip 'cannot link without an object', 2 unless $obj;
 
     my $exe = eval {
-        $cb->link_executable( objects => $obj, extra_linker_flags => [ split ' ', $libs // '' ] );
+        $cb->link_executable( objects => $obj, extra_linker_flags => [ split ' ', $libs ] );
     };
     ok( $exe, 'the program links with libs' )
         or diag $@;
@@ -59,8 +61,11 @@ C
 
     # The libgit2 may sit in a share dir that is on no loader path.
     my ($so) = Alien::Libgit2->dynamic_libs;
-    local $ENV{LD_LIBRARY_PATH} = join ':', grep { length } dirname($so), $ENV{LD_LIBRARY_PATH} // '';
-    local $ENV{DYLD_LIBRARY_PATH} = $ENV{LD_LIBRARY_PATH};
+    # Windows looks the DLL up through PATH, whose separator is ';'.
+    my $libdir = dirname($so);
+    my $sep    = $^O eq 'MSWin32' ? ';' : ':';
+    my $var    = $^O eq 'MSWin32' ? 'PATH' : $^O eq 'darwin' ? 'DYLD_LIBRARY_PATH' : 'LD_LIBRARY_PATH';
+    local $ENV{$var} = join $sep, $libdir, ( defined $ENV{$var} && length $ENV{$var} ? $ENV{$var} : () );
     my $out = `"$exe"`;
     like( $out, qr/^1\.\d+\.\d+$/, 'the program runs and reports the libgit2 version' );
 }
