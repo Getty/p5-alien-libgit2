@@ -27,8 +27,8 @@ env ALIEN_INSTALL_TYPE=share  dzil test
 env ALIEN_INSTALL_TYPE=system dzil test
 ```
 
-The share build needs cmake, a C compiler, pkg-config, OpenSSL headers and libssh2
-headers.
+The share build needs cmake, a C compiler, pkg-config and OpenSSL headers. libssh2
+headers are optional: without them it builds the bundled `share/libssh2-1.11.1.tar.gz`.
 
 ## The 1.9.3 floor
 

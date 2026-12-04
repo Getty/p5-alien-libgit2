@@ -46,7 +46,8 @@ no network access needed.
 - C compiler
 - `pkg-config`
 - OpenSSL headers (HTTPS backend)
-- libssh2 headers (SSH transport)
+- libssh2 headers are optional: without them the bundled libssh2 1.11.1 is
+  built along (static, private) for the SSH transport
 
 ## Used by
 

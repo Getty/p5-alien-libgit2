@@ -54,7 +54,8 @@ on air-gapped hosts.
 
 =item * OpenSSL headers (HTTPS backend)
 
-=item * libssh2 headers (SSH transport)
+=item * libssh2 headers are optional: without them the bundled libssh2 1.11.1
+is built along (static, private) for the SSH transport
 
 =back
 
