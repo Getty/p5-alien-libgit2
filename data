@@ -1,0 +1,27 @@
+---
+class: standard
+completed: 2026-12-04T21:37:01Z
+created: 2026-12-04T21:26:19Z
+id: 8
+priority: high
+started: 2026-12-04T21:37:01Z
+status: done
+tags:
+- bug
+- portability
+title: t/01-alien.t parses on perl 5.8 (no //)
+updated: 2026-12-04T21:37:01Z
+---
+
+Pre-release smoke on perl 5.8.9 (bin/smoke --remote machamp; the dist declares no minimum perl, so smokers on 5.8 test it) builds libgit2 and then fails at compile time:
+
+    t/01-alien.......................Search pattern not terminated at t/01-alien.t line 29.
+
+Line 29 is `map { $_ // '?' } $maj, $min, $rev;`. `//` (defined-or) does not exist on perl 5.8. The share build itself went through on 5.8.9.
+
+Done when:
+- t/01-alien.t and every other file in t/, lib/ and the alienfile parse and run on perl 5.8: `//` and `//=` written out (`defined $_ ? $_ : '?'`), no other 5.10 syntax (`say`, `state`, `\K`, `\R`, named captures, `...`). Check them all and list on the card what you changed.
+- The hub runs `bin/smoke --perl 5.8 p5-alien-libgit2` and the machamp 5.8.9 run. If something in the build itself needs 5.10, declare `requires 'perl', '5.010'` in the cpanfile instead and say why on the card.
+- No Changes line for a test-only change. If you declare a minimum perl, add one line for users, with no card number.
+
+Commit 78ee05d on ct-1204m. Changed: t/01-alien.t:29 only (// -> defined $_ ? $_ : '?'). Checked alienfile, cpanfile, lib/Alien/Libgit2.pm, t/: no say/state/\K/\R/named captures/... /given. No Changes line (test-only), no minimum perl declared. Verified on perl 5.40: ALIEN_INSTALL_TYPE=share dzil test PASS (Tests=6). system path not runnable here (no libgit2 >= 1.9.3). Not run here: bin/smoke --perl 5.8 and machamp 5.8.9 -> hub.
