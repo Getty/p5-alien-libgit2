@@ -15,9 +15,8 @@ Revision history for Alien-Libgit2
     t/02-compile.t compiles, links and runs a program against them.
   - t/01-alien.t checks that the libgit2 it loaded has the https and ssh
     transports.
-  - cflags and libs are plain -I<dir> and -L<dir> -lgit2 on Windows; before,
-    the quotes libgit2 writes into its libgit2.pc came out as backslashes
-    (-I\C:/...\) and nothing could compile against git2.h.
+  - cflags and libs are plain -I<dir> and -L<dir> -lgit2 on Windows, so XS
+    modules and probes compile against git2.h there.
 
 0.003     2026-11-17 04:41:05Z
   - The tarball carries the agent context the release was built with under
