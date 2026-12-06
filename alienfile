@@ -192,5 +192,22 @@ CMAKE
       # pkg-config resolves the file as it is.
       $pc->spew($text) if $text =~ s/^(Requires\.private:.*?)\s+libssh2\b/$1/m;
     },
+
+    # libgit2 writes the variables of its libgit2.pc in double quotes
+    # (prefix="C:/..."). PkgConfig.pm, which the gather step uses where no
+    # pkg-config program exists (Windows), keeps the quotes in a prefix/dir
+    # variable, escapes them to \" in the flags, and Alien::Base's Windows
+    # split then turns the pair into backslashes: -I\C:/.../include\ .
+    # A value without whitespace needs no quotes, so write it plain; a
+    # value with whitespace keeps them, as nothing else protects it.
+    sub {
+      my ($build) = @_;
+      my $destdir = defined $ENV{DESTDIR} ? $ENV{DESTDIR} : '';
+      my $pc = Path::Tiny->new($destdir . $build->install_prop->{prefix})
+        ->child('lib/pkgconfig/libgit2.pc');
+      return unless $pc->is_file;
+      my $text = $pc->slurp;
+      $pc->spew($text) if $text =~ s/^(\w+)="([^"\s]*)"[ \t\r]*$/$1=$2/mg;
+    },
   ];
 };
