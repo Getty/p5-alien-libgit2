@@ -1,0 +1,29 @@
+---
+class: standard
+completed: 2026-12-06T11:14:28Z
+created: 2026-12-06T11:01:22Z
+id: 10
+priority: high
+started: 2026-12-06T11:14:28Z
+status: done
+tags:
+- windows
+- test
+- bug
+title: 'Windows: cflags and libs from the gathered libgit2.pc are mangled (-I\C:/...\),
+  t/02-compile fails'
+updated: 2026-12-06T11:14:28Z
+---
+
+Pre-release smoke on Windows (Strawberry 5.42.3, share build, libssh2 found on the host, so the bundled-libssh2 path is not taken): t/02-compile.t test 3 fails, git2.h not found. The gathered flags are
+
+  cflags: -I\C:/.../blib/lib/auto/share/dist/Alien-Libgit2/include\
+  libs:   -L\C:/.../blib/lib/auto/share/dist/Alien-Libgit2/lib\ -lgit2
+
+i.e. a backslash where the path should start and end. The gather step uses PkgConfig::PP; libgit2.pc as installed by libgit2 quotes its variables (prefix="...", libdir="...", includedir="..."), which is the likely source. Linux is green (t/02 passes), so the mangling is Windows-only. Every consumer that compiles against git2.h through ->cflags/->libs (XS, probes like the ones in Git::Native) fails the same way on Windows.
+
+Done: cause named with evidence (PkgConfig.pm / Alien::Build code, not guessed), cflags and libs on Windows are plain -I<dir> / -L<dir> -lgit2, a test that reproduces the Windows mangling on Linux (fails before the fix), Linux suite green. The hub runs the Windows check.
+
+Commit dddea4b on ct-1206e. Cause: PkgConfig.pm 0.26026 stores dir/prefix vars without a dollar sign raw, quotes included; its flag output escapes them to backslash-quote; Alien::Base split_flags_windows doubles backslashes, so shellwords leaves -I\C:/...\ (matches smoke log). Unix unaffected: share build uses real pkg-config there. Fix: alienfile post-install step rewrites key="v" to key=v when v has no whitespace. Test t/03-pc-quotes.t replays PkgConfig.pm + split_flags_windows on Linux: red against old install (4 behaviour failures), green after share build. Limits: system run fails here (libgit2 1.9.0 below floor, by design); t/03 skips on system installs and without PkgConfig.pm.
+
+Changes wording reworked in follow-up commit 128a74a.
