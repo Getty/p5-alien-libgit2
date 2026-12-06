@@ -1,6 +1,7 @@
 Revision history for Alien-Libgit2
 
 {{$NEXT}}
+  - Requires parent, which the modules use; perl ships it from 5.10.1 on.
   - The share build no longer needs libssh2 development files on the host:
     without a libssh2 that cmake or pkg-config finds, it builds the bundled
     libssh2 1.11.1 (static, private, linked into libgit2) and keeps the ssh
