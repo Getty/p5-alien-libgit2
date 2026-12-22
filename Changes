@@ -2,6 +2,13 @@ Revision history for Alien-Libgit2
 
 {{$NEXT}}
   - Requires perl 5.20 or newer.
+  - On Strawberry Perl the share build finds the OpenSSL and libssh2 that
+    come with that perl, also with a cmake from Alien::cmake3; before, it
+    stopped saying the OpenSSL files were missing.
+  - The share build works with Alien::Build before 2.59, as older Strawberry
+    Perls ship it, instead of failing on "No property .install.prefix".
+  - When the OpenSSL check of the share build fails, what cmake said is in the
+    build log, and the message says whether cmake looked and found nothing.
   - Declares everything the alienfile and the tests load: parent, Path::Tiny
     for configure, and the modules the tests use.
   - The share build no longer needs libssh2 development files on the host:

@@ -1,4 +1,5 @@
 use alienfile;
+use Config;
 use Path::Tiny;
 
 # Prefer the system libgit2 if pkg-config can find it (>= 1.9.3).
@@ -49,21 +50,43 @@ share {
   # cmake picks Ninja on Strawberry Perl and %{make} then finds no makefile),
   # position-independent code, prefix, libdir, CMAKE_MAKE_PROGRAM. The build
   # list below replaces the plugin's default recipe, so they are taken over.
-  # Run a command the way a build step does: helpers and properties interpolated.
+  # Run a command the way a build step does: helpers and properties
+  # interpolated. The install properties are filled in here: interpolate()
+  # takes a $build for them only from Alien::Build 2.59 on, and older ones
+  # ship with many Strawberry Perls.
   my $run = sub {
     my ($build, @cmd) = @_;
     my $intr = $build->meta->interpolator;
-    @cmd = map { $intr->interpolate($_, $build) } @cmd;
+    my $install = $build->install_prop;
+    for (@cmd) {
+      s/%\{\.install\.(\w+)\}/$install->{$1}/g;
+      $_ = $intr->interpolate($_);
+    }
     $build->log("+ @cmd");
     system(@cmd);
     return $? == 0;
+  };
+
+  # Strawberry Perl ships OpenSSL (and often libssh2) in the c directory of its
+  # own tree. A cmake installed there looks in it by itself; the one
+  # Alien::cmake3 brings does not, so name it. $Config{incpath} is that tree's
+  # c/include wherever the Perl sits.
+  my @perl_c;
+  if ($^O eq 'MSWin32' && $Config{incpath}) {
+    my $c = Path::Tiny->new($Config{incpath})->parent;
+    push @perl_c, "$c" if $c->child('include')->is_dir;
+  }
+  # One -D, as a second one would replace the first.
+  my $prefix_path = sub {
+    my @dirs = (@_, @perl_c);
+    return @dirs ? '-DCMAKE_PREFIX_PATH=' . join(';', @dirs) : ();
   };
 
   my $cmake_args = sub { @{ shift->meta_prop->{plugin_build_cmake}->{args} } };
 
   # Does a tiny cmake project find what libgit2's configure will look for? The
   # cmake/ directory of libgit2 is on the module path, so FindLibSSH2 is the
-  # one libgit2 itself uses.
+  # one libgit2 itself uses. Returns the success and what cmake said.
   my $cmake_finds = sub {
     my ($build, $src, $name, $code) = @_;
     my $dir = $src->parent->child("probe-$name");
@@ -72,13 +95,14 @@ share {
     my $old = Path::Tiny->cwd;
     chdir "$dir" or die "cannot enter $dir: $!";
     require Capture::Tiny;
-    my $exit;
-    Capture::Tiny::capture_merged(sub {
-      $exit = $run->($build, '%{cmake}', $cmake_args->($build),
+    my $ok;
+    my $output = Capture::Tiny::capture_merged(sub {
+      $ok = $run->($build, '%{cmake}', $cmake_args->($build), $prefix_path->(),
         '-DCMAKE_MODULE_PATH=' . $src->child('cmake'), '.');
     });
     chdir "$old" or die "cannot return to $old: $!";
-    return $exit;
+    $build->log("cmake probe for $name failed:\n$output") unless $ok;
+    return ($ok, $output);
   };
 
   my $find_libssh2 = <<'CMAKE';
@@ -95,7 +119,7 @@ endif()
 CMAKE
 
   my $find_openssl = <<'CMAKE';
-find_package(OpenSSL QUIET)
+find_package(OpenSSL)
 if(NOT OPENSSL_FOUND)
   message(FATAL_ERROR "OpenSSL not found")
 endif()
@@ -118,7 +142,7 @@ CMAKE
     $bld->mkpath;
     chdir "$bld" or die "cannot enter $bld: $!";
     for my $cmd (
-      [ '%{cmake}', $cmake_args->($build),
+      [ '%{cmake}', $cmake_args->($build), $prefix_path->(),
         "-DCMAKE_INSTALL_PREFIX:PATH=$prefix",
         '-DCMAKE_BUILD_TYPE=Release',
         '-DBUILD_SHARED_LIBS=OFF',
@@ -142,20 +166,28 @@ CMAKE
 
       # libgit2's HTTPS and the bundled libssh2 both use OpenSSL; there is no
       # fallback for a host without its development files, so say so plainly.
-      $cmake_finds->($build, $src, 'openssl', $find_openssl)
-        or die "Alien::Libgit2: OpenSSL development files (headers and "
-             . "libraries: libssl-dev, openssl-devel, openssl\@3) are required "
-             . "for libgit2's HTTPS and ssh support and were not found.\n";
+      my ($openssl, $said) = $cmake_finds->($build, $src, 'openssl', $find_openssl);
+      unless ($openssl) {
+        # Only the message of the probe itself means that cmake looked and
+        # found nothing; anything else is a probe that never got that far.
+        die "Alien::Libgit2: cmake did not find the OpenSSL development files "
+          . "(headers and libraries: libssl-dev, openssl-devel, openssl\@3) "
+          . "that libgit2's HTTPS and ssh support need. Its output is above.\n"
+          if $said =~ /OpenSSL not found/;
+        die "Alien::Libgit2: the cmake probe for OpenSSL failed before it "
+          . "could look for it. Its output is above.\n";
+      }
 
-      my @ssh;
-      if ($cmake_finds->($build, $src, 'libssh2', $find_libssh2)) {
+      my @own;
+      my ($libssh2) = $cmake_finds->($build, $src, 'libssh2', $find_libssh2);
+      if ($libssh2) {
         $build->log('libssh2 found on this host, using it');
       }
       else {
         $build->log('no libssh2 on this host, building the bundled one');
         my $prefix = $src->parent->child('libssh2-prefix');
         $build_libssh2->($build, $src->parent->child('libssh2-work'), $prefix);
-        push @ssh, "-DCMAKE_PREFIX_PATH=$prefix";
+        push @own, "$prefix";
         $build->install_prop->{bundled_libssh2} = 1;
       }
 
@@ -169,7 +201,7 @@ CMAKE
         '-DUSE_SSH=ON',
         '-DUSE_HTTPS=OpenSSL',
         '-DREGEX_BACKEND=builtin',
-        @ssh,
+        $prefix_path->(@own),
         '%{.install.extract}',
       ) or die "libgit2: cmake configure failed";
     },
