@@ -1,0 +1,24 @@
+---
+class: standard
+completed: 2026-12-22T07:19:28Z
+created: 2026-12-22T04:49:26Z
+id: 11
+priority: high
+started: 2026-12-22T07:19:28Z
+status: done
+tags:
+- release
+- ci
+title: 'Release audit: requirements, docs, macOS CI on a live image'
+updated: 2026-12-22T07:19:28Z
+---
+
+macos.yml still names macos-14, which GitHub retired on 2026-11-02: every run since is cancelled ("configuration not supported"), so the unreleased share-build changes were never tested on macOS. Move it to macos-26 like p5-git-native. Also audit cpanfile against what lib/, alienfile and t/ load (phases, minimum versions, perl floor), POD, README, Changes.
+
+macOS CI on macos-26, checkout v7, cpanfile completed, t/02 runs without a shell for macOS. Share tests and smoke 5.40 PASS; smoke 5.8 fails in IO::Socket::SSL (dependency); no macOS run yet, needs CI probe after push.
+
+2026-12-22 06:24 Committed as 8b4e614, pushed to main. Smoke PASS on 5.20 and 5.40. macOS CI running.
+
+2026-12-22 07:10 perl floor 5.20 added, t/perl58.t removed. CI red in t/03 fixed: compare flags with the .pc prefix, which does not exist from blib; t/02 and t/03 skip their flag parts for paths with whitespace. smoke --recommends 5.20/5.40 PASS. macOS CI needs a new run.
+
+2026-12-22 07:19 Test fix 349a986 on main; CI green on linux and macos (system and share).
