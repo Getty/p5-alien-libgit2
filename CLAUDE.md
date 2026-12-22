@@ -14,9 +14,12 @@ share build needs no network — suitable for air-gapped installs.
 | Path | Holds |
 |---|---|
 | `alienfile` | every decision: the `PkgConfig` probe and the CMake share build |
-| `share/libgit2-1.9.3.tar.gz` | the bundled source, exactly one tarball |
+| `share/libgit2-1.9.3.tar.gz` | the bundled libgit2 source, exactly one version |
+| `share/libssh2-1.11.1.tar.gz` | bundled libssh2, built only where the host has none |
 | `lib/Alien/Libgit2.pm` | `use parent 'Alien::Base'` + `$VERSION` + POD, no logic |
-| `t/01-alien.t` | `alien_ok` + `ffi_ok` on `git_libgit2_init` / `_shutdown` / `_version` |
+| `t/01-alien.t` | `alien_ok` + `ffi_ok`: init, shutdown, version floor, https and ssh features |
+| `t/02-compile.t` | a C program built and run through `cflags` / `libs` |
+| `t/03-pc-quotes.t` | share only: `libgit2.pc` read with PkgConfig.pm gives plain Windows flags |
 | `.github/workflows/` | four jobs — system and share, on linux and macOS |
 
 Packaging is `[@Author::GETTY]` with `alien_build = 1`. `dzil test` covers whichever path

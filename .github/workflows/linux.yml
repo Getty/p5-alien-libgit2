@@ -29,7 +29,7 @@ jobs:
     container:
       image: perl:${{ matrix.perl-version }}-${{ matrix.codename }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fix safe.directory
         run: git config --global --add safe.directory /__w/p5-alien-libgit2/p5-alien-libgit2
       - name: perl -V
@@ -79,7 +79,7 @@ jobs:
     container:
       image: perl:${{ matrix.perl-version }}-${{ matrix.codename }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fix safe.directory
         run: git config --global --add safe.directory /__w/p5-alien-libgit2/p5-alien-libgit2
       # No libssh2-dev on purpose: this job covers the share build that brings

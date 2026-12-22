@@ -66,7 +66,18 @@ C
     my $sep    = $^O eq 'MSWin32' ? ';' : ':';
     my $var    = $^O eq 'MSWin32' ? 'PATH' : $^O eq 'darwin' ? 'DYLD_LIBRARY_PATH' : 'LD_LIBRARY_PATH';
     local $ENV{$var} = join $sep, $libdir, ( defined $ENV{$var} && length $ENV{$var} ? $ENV{$var} : () );
-    my $out = `"$exe"`;
+    # No shell on the way: macOS drops DYLD_* variables when a program passes
+    # through /bin/sh. Windows keeps the quoted command for paths with spaces.
+    my $out;
+    if ( $^O eq 'MSWin32' ) {
+        $out = `"$exe"`;
+    }
+    else {
+        open my $run, '-|', $exe or die "cannot run $exe: $!";
+        local $/;
+        $out = <$run>;
+        close $run;
+    }
     like( $out, qr/^1\.\d+\.\d+$/, 'the program runs and reports the libgit2 version' );
 }
 
