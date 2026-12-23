@@ -1,0 +1,24 @@
+---
+class: standard
+completed: 2026-12-23T01:47:12Z
+created: 2026-12-22T09:06:16Z
+id: 12
+priority: high
+started: 2026-12-22T15:29:47Z
+status: done
+tags:
+- windows
+- diagnosis
+title: 'Share build: a failed OpenSSL probe hides its real reason'
+updated: 2026-12-23T01:47:12Z
+---
+
+alienfile (about lines 75-81 and 145-146) runs a small cmake probe for OpenSSL, drops its output and then dies with "OpenSSL development files ... were not found" whatever the reason was. Seen 2026-12-22 on Strawberry 5.20.3.3 (gcc 4.8.3, dmake), which does ship OpenSSL 1.0.2g headers and libeay32.a; the probe fails there for another, unknown reason. Strawberry 5.42 builds fine.
+
+Done looks like: the output of the failed probe is in the build log, the message says that the probe failed and only names missing headers when cmake said so; then find the real cause on Strawberry 5.20 or decide not to support that toolchain.
+
+2026-12-22 15:29 Windows smoke 2026-12-22: the same failure on Strawberry 5.24.4.1, 5.28.2.1, 5.32.1.1 and 5.36.3.1; 5.40.5.1 and 5.42.3.1 build and pass. Not an old-toolchain corner case. Logs: perl-developer .smoke/karr-2026-12-22/machoke-deps-mitte2.
+
+Two causes, both ours: interpolate($string,$build) needs Alien::Build 2.59; cmake from Alien::cmake3 does not search Strawberry's c directory. Fixed in alienfile, probe output now logged. Windows short path PASS on 5.20, 5.28, 5.32, 5.36, 5.42; 5.24 not measured (harness failed on prerequisites). Linux PASS with Alien::Build 2.00/2.38, smoke 5.20/5.40 PASS.
+
+2026-12-22 19:07 Committed as c64883e, pushed. CI, a Windows smoke over all perls and a trial run of the karr binaries are running.
