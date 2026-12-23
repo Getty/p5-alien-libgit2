@@ -1,7 +1,7 @@
 # ABSTRACT: Find or build libgit2, the linkable Git library
 
 package Alien::Libgit2;
-our $VERSION = '0.004';
+our $VERSION = '0.005';
 use strict;
 use warnings;
 use parent 'Alien::Base';
