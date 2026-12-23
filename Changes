@@ -1,6 +1,6 @@
 Revision history for Alien-Libgit2
 
-{{$NEXT}}
+0.004     2026-12-23 16:36:36Z
   - Requires perl 5.20 or newer.
   - On Strawberry Perl the share build finds the OpenSSL and libssh2 that
     come with that perl, also with a cmake from Alien::cmake3; before, it
