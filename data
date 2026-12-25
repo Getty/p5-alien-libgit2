@@ -1,0 +1,15 @@
+---
+class: standard
+completed: 2026-12-25T03:24:22Z
+created: 2026-12-25T02:39:26Z
+id: 13
+priority: low
+started: 2026-12-25T02:41:47Z
+status: done
+title: 'cpanfile: prerequisites of a share build from the checkout'
+updated: 2026-12-25T03:24:22Z
+---
+
+Alien::Build adds the prerequisites of the share phase to MYMETA; `cpanm --installdeps .` in a checkout reads the cpanfile and leaves them out. Missing there: URI (with URI::file and URI::Escape), Alien::cmake3 0.02, Capture::Tiny (declared for test only). The release is fine. Alien-Tree-Sitter declares URI under `on build`.
+
+Branch nacht-2026-12-24, uncommitted: cpanfile declares Capture::Tiny and URI under build, README Development note on Alien::cmake3 (not a requirement: it would reach system installs), Changes entry. Forced share build + make test in the built dir: PASS.
